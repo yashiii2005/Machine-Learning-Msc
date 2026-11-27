@@ -1,0 +1,91 @@
+# Perform feature engineering and selection on a dataset by applying feature scaling
+techniques such as Min-Max scaling and standardisation, using PCA for dimensionality
+reduction, and implementing at least two feature selection methods like correlationbased filtering and chi-square test..
+
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
+from sklearn.decomposition import PCA
+from sklearn.feature_selection import SelectKBest, chi2
+
+# 1. Load dataset
+data = load_breast_cancer()
+X = pd.DataFrame(data.data, columns=data.feature_names)
+y = data.target
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+print("Original features:", X.shape[1])
+
+# 2. Min-Max Scaling
+minmax = MinMaxScaler()
+X_minmax = minmax.fit_transform(X_train)
+
+print("\nMin-Max Scaled Data:")
+print(X_minmax[:5])
+
+# 3. Standardization
+scaler = StandardScaler()
+X_std = scaler.fit_transform(X_train)
+
+print("\nStandardized Data:")
+print(X_std[:5])
+
+# 4. PCA - Dimensionality Reduction
+pca = PCA(n_components=2)
+X_pca = pca.fit_transform(X_std)
+
+print("\nPCA Shape:", X_pca.shape)
+print("Explained Variance:", pca.explained_variance_ratio_)
+
+# 5. Correlation-Based Filtering
+corr = X_train.corr().abs()
+upper = corr.where(
+    np.triu(np.ones(corr.shape), k=1).astype(bool)
+)
+
+drop_cols = [
+    col for col in upper.columns
+    if any(upper[col] > 0.9)
+]
+
+X_corr = X_train.drop(columns=drop_cols)
+
+print("\nCorrelation Selected Features:", X_corr.shape[1])
+print("Removed Features:", drop_cols)
+
+# 6. Chi-Square Feature Selection
+selector = SelectKBest(score_func=chi2, k=5)
+X_chi = selector.fit_transform(X_minmax, y_train)
+
+selected = X_train.columns[selector.get_support()]
+
+print("\nChi-Square Selected Features:")
+print(list(selected))
+
+# 7. PCA Visualization
+plt.scatter(X_pca[:, 0], X_pca[:, 1],
+            c=y_train, cmap="coolwarm")
+
+plt.xlabel("Principal Component 1")
+plt.ylabel("Principal Component 2")
+plt.title("PCA Visualization")
+plt.colorbar(label="Class")
+plt.show()
+
+# 8. Compare Number of Features
+names = ["Original", "PCA", "Correlation", "Chi-Square"]
+counts = [X.shape[1], X_pca.shape[1],
+          X_corr.shape[1], X_chi.shape[1]]
+
+plt.bar(names, counts)
+plt.ylabel("Number of Features")
+plt.title("Feature Reduction Comparison")
+plt.show()

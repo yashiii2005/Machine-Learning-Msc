@@ -1,0 +1,105 @@
+#Implement decision trees and Naive Bayes classifiers on a real dataset, and visualise
+the resulting decision boundaries and tree structures
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
+from sklearn.tree import DecisionTreeClassifier, plot_tree
+from sklearn.naive_bayes import GaussianNB
+from sklearn.metrics import accuracy_score
+from sklearn.inspection import DecisionBoundaryDisplay
+
+# 1. Load Iris dataset
+iris = load_iris()
+X = iris.data
+y = iris.target
+
+# 2. Train-test split
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, stratify=y, random_state=42
+)
+
+# 3. Select best tree depth using 5-fold CV
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+
+best_depth = 1
+best_score = -1
+
+for depth in range(1, 9):
+    tree = DecisionTreeClassifier(
+        criterion="gini", max_depth=depth, random_state=42
+    )
+    score = cross_val_score(
+        tree, X_train, y_train, cv=cv, scoring="accuracy"
+    ).mean()
+
+    if score > best_score:
+        best_score = score
+        best_depth = depth
+
+print("Best Tree Depth:", best_depth)
+
+# 4. Train both models using all 4 features
+tree = DecisionTreeClassifier(
+    criterion="gini", max_depth=best_depth, random_state=42
+)
+nb = GaussianNB()
+
+tree.fit(X_train, y_train)
+nb.fit(X_train, y_train)
+
+# 5. Evaluate both models
+for name, model in [("Decision Tree", tree), ("Naive Bayes", nb)]:
+    pred = model.predict(X_test)
+    print(name, "Accuracy:", accuracy_score(y_test, pred))
+
+# 6. Visualize decision boundaries using 2 features
+X2_train = X_train[:, 2:4]
+
+tree2 = DecisionTreeClassifier(
+    max_depth=best_depth, random_state=42
+)
+nb2 = GaussianNB()
+
+tree2.fit(X2_train, y_train)
+nb2.fit(X2_train, y_train)
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+
+for ax, model, name in zip(
+    axes, [tree2, nb2], ["Decision Tree", "Naive Bayes"]
+):
+    DecisionBoundaryDisplay.from_estimator(
+        model, X2_train, response_method="predict",
+        cmap="Pastel1", ax=ax
+    )
+
+    ax.scatter(
+        X2_train[:, 0], X2_train[:, 1],
+        c=y_train, cmap="viridis", edgecolor="black"
+    )
+
+    ax.set_title(name)
+    ax.set_xlabel("Petal Length")
+    ax.set_ylabel("Petal Width")
+
+plt.tight_layout()
+plt.show()
+
+# 7. Visualize decision tree structure
+plt.figure(figsize=(14, 7))
+
+plot_tree(
+    tree,
+    feature_names=iris.feature_names,
+    class_names=iris.target_names,
+    filled=True,
+    rounded=True,
+    fontsize=8
+)
+
+plt.title("Decision Tree Structure")
+plt.show()

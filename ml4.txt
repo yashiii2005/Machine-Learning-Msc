@@ -1,0 +1,150 @@
+#Implement logistic regression to classify binary data, demonstrate the effect of
+overfitting, and apply L1 and L2 regularisation techniques.
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler, PolynomialFeatures
+
+# 1. Load dataset
+data = load_breast_cancer()
+X, y = data.data, data.target
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# Scale features
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+
+# 2. Sigmoid function
+def sigmoid(z):
+    z = np.clip(z, -500, 500)
+    return 1 / (1 + np.exp(-z))
+
+
+# 3. Logistic Regression from scratch
+def logistic_regression(X, y, lr=0.1, epochs=3000,
+                        reg=None, lam=0):
+    n, m = X.shape
+    weights = np.zeros(m)
+    bias = 0
+
+    for i in range(epochs):
+        pred = sigmoid(np.dot(X, weights) + bias)
+        error = pred - y
+
+        # Gradients
+        dw = np.dot(X.T, error) / n
+        db = np.mean(error)
+
+        # Regularization
+        if reg == "l1":
+            dw += (lam/n) * np.sign(weights)
+        elif reg == "l2":
+            dw += (lam/n) * weights
+
+        # Update parameters
+        weights -= lr * dw
+        bias -= lr * db
+
+    return weights, bias
+
+
+# 4. Prediction and evaluation
+def predict(X, weights, bias):
+    prob = sigmoid(np.dot(X, weights) + bias)
+    return (prob >= 0.5).astype(int)
+
+def accuracy(y, pred):
+    return np.mean(y == pred)
+
+def bce(y, prob):
+    prob = np.clip(prob, 1e-10, 1 - 1e-10)
+    return -np.mean(y*np.log(prob) + (1-y)*np.log(1-prob))
+
+
+# 5. Normal Logistic Regression
+w, b = logistic_regression(X_train, y_train)
+
+print("NORMAL LOGISTIC REGRESSION")
+print("Train Accuracy:", accuracy(y_train, predict(X_train, w, b)))
+print("Test Accuracy:", accuracy(y_test, predict(X_test, w, b)))
+
+
+# 6. Create Overfitting
+# Use fewer samples and more features
+np.random.seed(42)
+idx = np.random.permutation(len(X_train))[:40]
+
+X_small = X_train[idx]
+y_small = y_train[idx]
+
+poly = PolynomialFeatures(degree=2, include_bias=False)
+
+X_small_p = poly.fit_transform(X_small[:, :10])
+X_test_p = poly.transform(X_test[:, :10])
+
+# Scale polynomial features
+poly_scaler = StandardScaler()
+X_small_p = poly_scaler.fit_transform(X_small_p)
+X_test_p = poly_scaler.transform(X_test_p)
+
+
+# 7. Compare No Regularization, L1 and L2
+results = {}
+
+for reg, lam, name in [
+    (None, 0, "No Regularization"),
+    ("l1", 1, "L1"),
+    ("l2", 1, "L2")
+]:
+    w, b = logistic_regression(
+        X_small_p, y_small, reg=reg, lam=lam
+    )
+
+    train_pred = predict(X_small_p, w, b)
+    test_pred = predict(X_test_p, w, b)
+    test_prob = sigmoid(np.dot(X_test_p, w) + b)
+
+    train_acc = accuracy(y_small, train_pred)
+    test_acc = accuracy(y_test, test_pred)
+    test_loss = bce(y_test, test_prob)
+
+    results[name] = [train_acc, test_acc, test_loss]
+
+    print("\n", name)
+    print("Train Accuracy:", round(train_acc, 3))
+    print("Test Accuracy:", round(test_acc, 3))
+    print("Test BCE:", round(test_loss, 3))
+    print("Near-zero Weights:", np.sum(np.abs(w) < 0.01))
+
+
+# 8. Visualization
+names = list(results.keys())
+train_acc = [results[n][0] for n in names]
+test_acc = [results[n][1] for n in names]
+
+x = np.arange(len(names))
+
+plt.figure(figsize=(8, 5))
+plt.bar(x - 0.2, train_acc, 0.4, label="Train Accuracy")
+plt.bar(x + 0.2, test_acc, 0.4, label="Test Accuracy")
+
+plt.xticks(x, names)
+plt.ylabel("Accuracy")
+plt.ylim(0, 1.1)
+plt.title("Overfitting and Regularization")
+plt.legend()
+plt.show()
+
+# Compare BCE loss
+plt.bar(names, [results[n][2] for n in names])
+plt.ylabel("Test BCE Loss")
+plt.title("Effect of L1 and L2 Regularization")
+plt.show()

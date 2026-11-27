@@ -1,0 +1,92 @@
+# Implement linear regression from scratch using one and multiple variables, and
+visualise and interpret the resulting models
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Gradient Descent from scratch
+def linear_regression(X, y, lr=0.01, epochs=2000):
+    n = len(y)
+    m = X.shape[1]
+
+    weights = np.zeros(m)
+    bias = 0
+
+    for i in range(epochs):
+        y_pred = np.dot(X, weights) + bias
+
+        error = y_pred - y
+
+        # Calculate gradients
+        dw = (2/n) * np.dot(X.T, error)
+        db = (2/n) * np.sum(error)
+
+        # Update weights and bias#
+        weights -= lr * dw
+        bias -= lr * db
+
+    return weights, bias
+
+
+# PART 1: SIMPLE LINEAR REGRESSION (ONE VARIABLE)
+
+np.random.seed(42)
+
+X1 = np.random.rand(100, 1) * 5
+y1 = 2.5 * X1[:, 0] + 1 + np.random.randn(100)
+
+w1, b1 = linear_regression(X1, y1)
+pred1 = np.dot(X1, w1) + b1
+
+print("SIMPLE LINEAR REGRESSION")
+print("Slope:", w1[0])
+print("Intercept:", b1)
+print("MSE:", np.mean((y1 - pred1)**2))
+
+# Visualization
+plt.scatter(X1[:, 0], y1, label="Actual Data")
+plt.plot(X1[:, 0], pred1, color="red", label="Regression Line")
+plt.xlabel("X")
+plt.ylabel("Y")
+plt.title("Simple Linear Regression")
+plt.legend()
+plt.show()
+
+
+# PART 2: MULTIPLE LINEAR REGRESSION (TWO VARIABLES)
+
+X2 = np.random.rand(100, 2) * 5
+
+y2 = (3 * X2[:, 0] + 2 * X2[:, 1]
+      + 5 + np.random.randn(100))
+
+w2, b2 = linear_regression(X2, y2)
+pred2 = np.dot(X2, w2) + b2
+
+print("\nMULTIPLE LINEAR REGRESSION")
+print("Weights:", w2)
+print("Intercept:", b2)
+print("MSE:", np.mean((y2 - pred2)**2))
+
+# 3D Visualization
+fig = plt.figure()
+ax = fig.add_subplot(111, projection="3d")
+
+ax.scatter(X2[:, 0], X2[:, 1], y2, label="Actual Data")
+
+x_grid, y_grid = np.meshgrid(
+    np.linspace(0, 5, 20),
+    np.linspace(0, 5, 20)
+)
+
+z_grid = w2[0]*x_grid + w2[1]*y_grid + b2
+
+ax.plot_surface(x_grid, y_grid, z_grid, alpha=0.5)
+
+ax.set_xlabel("X1")
+ax.set_ylabel("X2")
+ax.set_zlabel("Y")
+ax.set_title("Multiple Linear Regression")
+
+plt.show()

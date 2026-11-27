@@ -1,0 +1,119 @@
+#Simulate the bias-variance trade-off using polynomial regression on synthetic data and
+explore the impact of high-dimensional feature spaces on model performance using
+PCA
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
+from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.metrics import mean_squared_error
+from sklearn.datasets import make_regression
+from sklearn.decomposition import PCA
+
+# PART 1: Bias-Variance Trade-off
+
+# 1. Generate synthetic data
+np.random.seed(42)
+X = np.linspace(-3, 3, 40).reshape(-1, 1)
+y = X[:, 0]**2 + np.random.normal(0, 2, 40)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+degrees = [1, 2, 3, 5, 10, 15]
+train_errors = []
+test_errors = []
+
+# 2. Train polynomial regression models
+plt.figure(figsize=(10, 5))
+plt.scatter(X, y, color="black", label="Data")
+
+x_curve = np.linspace(-3, 3, 200).reshape(-1, 1)
+
+for d in degrees:
+    model = make_pipeline(
+        PolynomialFeatures(degree=d),
+        LinearRegression()
+    )
+
+    model.fit(X_train, y_train)
+
+    train_errors.append(
+        mean_squared_error(y_train, model.predict(X_train))
+    )
+    test_errors.append(
+        mean_squared_error(y_test, model.predict(X_test))
+    )
+
+    if d in [1, 2, 15]:
+        plt.plot(x_curve, model.predict(x_curve),
+                 label=f"Degree {d}")
+
+plt.ylim(-5, 20)
+plt.title("Polynomial Regression")
+plt.legend()
+plt.show()
+
+# 3. Plot Bias-Variance Trade-off
+plt.plot(degrees, train_errors, marker="o", label="Train MSE")
+plt.plot(degrees, test_errors, marker="o", label="Test MSE")
+plt.xlabel("Polynomial Degree")
+plt.ylabel("MSE")
+plt.title("Bias-Variance Trade-off")
+plt.legend()
+plt.show()
+
+# 4. 5-Fold Cross-Validation
+for d in degrees:
+    model = make_pipeline(
+        PolynomialFeatures(degree=d),
+        LinearRegression()
+    )
+    scores = cross_val_score(
+        model, X_train, y_train, cv=5,
+        scoring="neg_mean_squared_error"
+    )
+    print(f"Degree {d}: CV RMSE = {np.sqrt(-scores).mean():.2f}")
+
+
+# PART 2: High-Dimensional Data with PCA
+
+# 5. Generate data with 50 features
+X, y = make_regression(
+    n_samples=200, n_features=50,
+    n_informative=10, noise=20, random_state=42
+)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+# 6. Without PCA
+model = make_pipeline(StandardScaler(), LinearRegression())
+model.fit(X_train, y_train)
+
+mse1 = mean_squared_error(y_test, model.predict(X_test))
+
+# 7. With PCA (10 components)
+model_pca = make_pipeline(
+    StandardScaler(),
+    PCA(n_components=10),
+    LinearRegression()
+)
+model_pca.fit(X_train, y_train)
+
+mse2 = mean_squared_error(y_test, model_pca.predict(X_test))
+
+print("\nWithout PCA MSE:", round(mse1, 2))
+print("With PCA MSE:", round(mse2, 2))
+
+# 8. Compare performance
+plt.bar(["Without PCA", "With PCA"], [mse1, mse2])
+plt.ylabel("Test MSE")
+plt.title("Impact of PCA on Model Performance")
+plt.show()

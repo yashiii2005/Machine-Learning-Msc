@@ -1,0 +1,56 @@
+# Train support vector machine (SVM) models using both linear and non-linear (e.g.,
+RBF) kernel functions, and visualise the resulting classification boundaries.
+
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+from sklearn.inspection import DecisionBoundaryDisplay
+from sklearn.metrics import accuracy_score
+
+# 1. Load dataset
+iris = load_iris()
+X = iris.data[:, 2:4]  # Petal length and width
+y = iris.target
+
+# 2. Split dataset
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# 3. Scale data
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+# 4. Train Linear and RBF SVM
+models = {
+    "Linear SVM": SVC(kernel="linear", C=1),
+    "RBF SVM": SVC(kernel="rbf", C=1, gamma="scale")
+}
+
+# 5. Train, predict and visualize
+fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+
+for ax, (name, model) in zip(axes, models.items()):
+    model.fit(X_train, y_train)
+
+    y_pred = model.predict(X_test)
+    print(name, "Accuracy:", accuracy_score(y_test, y_pred))
+
+    DecisionBoundaryDisplay.from_estimator(
+        model, X_train, response_method="predict",
+        cmap="Pastel1", ax=ax
+    )
+
+    ax.scatter(X_train[:, 0], X_train[:, 1],
+               c=y_train, cmap="viridis", edgecolor="black")
+
+    ax.set_title(name)
+    ax.set_xlabel("Petal Length (Scaled)")
+    ax.set_ylabel("Petal Width (Scaled)")
+
+plt.tight_layout()
+plt.show()

@@ -1,0 +1,111 @@
+# Build a neural network model using a small dataset using existing libraries, and explain
+and visualise the learning process, including weights and activations
+
+
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+# 1. Load dataset
+data = load_breast_cancer()
+X, y = data.data, data.target.reshape(-1, 1)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+# 2. Activation functions
+def sigmoid(z):
+    z = np.clip(z, -500, 500)
+    return 1 / (1 + np.exp(-z))
+
+def relu(z):
+    return np.maximum(0, z)
+
+# 3. Initialize weights and biases
+np.random.seed(42)
+
+W1 = np.random.randn(30, 4) * 0.1
+b1 = np.zeros((1, 4))
+
+W2 = np.random.randn(4, 1) * 0.1
+b2 = np.zeros((1, 1))
+
+lr = 0.01
+epochs = 2000
+losses = []
+weight_history = []
+
+# 4. Training
+for epoch in range(epochs):
+
+    # Forward propagation
+    Z1 = X_train @ W1 + b1
+    A1 = relu(Z1)
+
+    Z2 = A1 @ W2 + b2
+    A2 = sigmoid(Z2)
+
+    # Binary Cross-Entropy loss
+    p = np.clip(A2, 1e-10, 1 - 1e-10)
+    loss = -np.mean(
+        y_train*np.log(p) +
+        (1-y_train)*np.log(1-p)
+    )
+    losses.append(loss)
+    weight_history.append(W2[:, 0].copy())
+
+    # Backpropagation
+    n = len(y_train)
+
+    dZ2 = A2 - y_train
+    dW2 = A1.T @ dZ2 / n
+    db2 = np.mean(dZ2, axis=0, keepdims=True)
+
+    dZ1 = (dZ2 @ W2.T) * (Z1 > 0)
+    dW1 = X_train.T @ dZ1 / n
+    db1 = np.mean(dZ1, axis=0, keepdims=True)
+
+    # Update weights and biases
+    W1 -= lr * dW1
+    b1 -= lr * db1
+    W2 -= lr * dW2
+    b2 -= lr * db2
+
+# 5. Test the model
+hidden = relu(X_test @ W1 + b1)
+prob = sigmoid(hidden @ W2 + b2)
+pred = (prob >= 0.5).astype(int)
+
+print("Test Accuracy:", np.mean(pred == y_test))
+print("Final Loss:", losses[-1])
+print("Output Weights:", W2.ravel())
+print("Output Bias:", b2)
+
+# 6. Visualize learning process
+plt.plot(losses)
+plt.xlabel("Epochs")
+plt.ylabel("BCE Loss")
+plt.title("Neural Network Learning Curve")
+plt.show()
+
+# 7. Visualize weights
+plt.plot(np.array(weight_history))
+plt.xlabel("Epochs")
+plt.ylabel("Weight Value")
+plt.title("Output Weights During Training")
+plt.show()
+
+# 8. Visualize hidden-layer activations
+plt.imshow(hidden[:20], aspect="auto", cmap="viridis")
+plt.colorbar(label="Activation")
+plt.xlabel("Hidden Neurons")
+plt.ylabel("Test Samples")
+plt.title("Hidden Layer Activations")
+plt.show()
